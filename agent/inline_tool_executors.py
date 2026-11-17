@@ -60,6 +60,25 @@ def emit_on_tool_start(
         logger.debug("on_tool_start hook error: %s", exc)
 
 
+def pre_tool_writer_identity(agent) -> dict[str, Any]:
+    """Writer metadata for pre-hooks only; never infer it from tool args or environment.
+
+    Intake freezes the response's route before observers/tools can switch it. All workers
+    in that response's batch share this agent-local snapshot, including delegated agents.
+    Direct invocations without a matching response use the executing agent's live route.
+    """
+    model, provider = getattr(agent, "model", None), getattr(agent, "provider", None)
+    snapshot = getattr(agent, "_tool_call_writer_identity", None)
+    if isinstance(snapshot, tuple) and len(snapshot) == 3:
+        request_id, response_model, response_provider = snapshot
+        if request_id == getattr(agent, "_current_api_request_id", None):
+            model, provider = response_model, response_provider
+    # The generic JSON serializer stringifies arbitrary objects. Do not let malformed
+    # runtime values acquire a plausible writer identity through __str__.
+    return {"model": model if isinstance(model, str) else None,
+            "provider": provider if isinstance(provider, str) else None}
+
+
 def emit_terminal_post_tool_call(
     agent,
     *,

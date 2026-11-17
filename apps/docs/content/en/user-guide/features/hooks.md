@@ -452,7 +452,7 @@ Payload fields below are the exact event-specific fields supplied by each call s
 
 | Hook | Category | Exact timing and return behavior | Explicit payload fields | Privacy / sensitivity |
 |---|---|---|---|---|
-| [`pre_tool_call`](#pre_tool_call) | Directive/control | Once before execution; any valid `block` wins over any `approve` (then the first valid `approve`), and `modify` returns are shallow-merged into the tool arguments. | `tool_name`, `args`, `task_id`, `session_id`, `conversation_id`, `tool_call_id`, `turn_id`, `api_request_id`, `middleware_trace` | Raw arguments may contain user content, paths, commands, or secrets. |
+| [`pre_tool_call`](#pre_tool_call) | Directive/control | Once before execution; any valid `block` wins over any `approve` (then the first valid `approve`), and `modify` returns are shallow-merged into the tool arguments. | `tool_name`, `args`, `task_id`, `session_id`, `conversation_id`, `tool_call_id`, `turn_id`, `api_request_id`, `middleware_trace`, optional runtime `model`/`provider` | Raw arguments may contain user content, paths, commands, or secrets. |
 | [`on_tool_start`](#on_tool_start) | Observer | Once after `pre_tool_call`, guardrails, and ACP edit approval approve execution, immediately before the handler runs; bounded fail-open like `post_tool_call`, return ignored and never blocks execution. | `tool_name`, `args`, `task_id`, `session_id`, `conversation_id`, `tool_call_id`, `turn_id`, `api_request_id`, `middleware_trace` | Final (possibly `pre_tool_call`-modified) arguments may contain user content, paths, commands, or secrets. |
 | `post_tool_call` | Observer | After blocked, error, or successful result; return ignored. | `tool_name`, `args`, `result`, `task_id`, `session_id`, `conversation_id`, `tool_call_id`, `turn_id`, `api_request_id`, `duration_ms`, `status`, `error_type`, `error_message`, `middleware_trace` | Result/error text may contain arbitrary tool or user content and secrets. |
 | `transform_tool_result` | Transform | After `post_tool_call`, before conversation append; first string replaces the result. | `tool_name`, `args`, `result`, `task_id`, `session_id`, `conversation_id`, `tool_call_id`, `turn_id`, `api_request_id`, `duration_ms`, `status`, `error_type`, `error_message` | Exposes the full model-bound result and arguments. |
@@ -2104,6 +2104,20 @@ Each time the event fires, Hermes spawns a subprocess for every matching hook (m
 `profile` names the Hermes agent that fired the hook (`"default"` outside named agents), so one
 script can serve every agent behind a multiplexed gateway; the subprocess also runs with that
 agent's `HERMES_HOME`. `tool_name` and `tool_input` are `null` for non-tool events (`pre_llm_call`, `subagent_stop`, session lifecycle). The `extra` dict carries all event-specific kwargs (`user_message`, `conversation_history`, `child_role`, `duration_ms`, …). Unserialisable values are stringified rather than omitted.
+
+`extra.model` and `extra.provider` on agent-originated `pre_tool_call` events identify
+the runtime route that generated the tool-call response, not a session database summary.
+Hermes freezes this pair when the provider endpoint returns (before execution middleware
+unwinds), or at response intake for a short-circuited response. All calls in that response's
+batch retain it even if a hook or earlier tool changes the live route. Delegated children
+carry their own identity, never the parent's. Direct calls without a response snapshot use
+the executing agent's route. Non-string runtime values are sent as `null`, not stringified.
+These fields are additive and may be absent on older cores or non-agent dispatches; do not
+interpret an absent pair as a verified writer. Policy hooks should validate present values
+and fail closed when they cannot classify the writer, rather than falling back to stale
+session metadata. `tool_input.model`, command-local environment assignments and inherited
+`HERMES_MODEL`/`HERMES_PROVIDER` are not writer identity sources. The core-built hook stdin
+is the trust boundary, not a cryptographic defense against local code modifying the runtime.
 
 `extra.kanban_task_id` identifies the board task owned by the execution firing the
 hook. It is empty for ordinary sessions, delegated children and in-process cron
