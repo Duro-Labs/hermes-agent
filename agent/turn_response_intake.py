@@ -174,6 +174,13 @@ def normalize_model_response(
 ) -> ResponseIntakeVerdict:
     """Normalize ``response`` into ``assistant_message`` (str content, never dict/list) and run
     the post-response hooks and continuation guards, in the original order."""
+    # Freeze the executing route before normalization/observers can switch models. This
+    # is runtime provenance, not the provider's response.model or model-supplied tool args.
+    snapshot = getattr(agent, "_tool_call_writer_identity", None)
+    if not (isinstance(snapshot, tuple) and len(snapshot) == 3 and snapshot[0] == api_request_id):
+        agent._tool_call_writer_identity = (
+            api_request_id, getattr(agent, "model", None), getattr(agent, "provider", None)
+        )
     assistant_message = normalize_response_for_agent(agent, response)
     # A request-local recovery hint has now been consumed. Clear it before any
     # response guard can continue; another empty response may queue a fresh hint.

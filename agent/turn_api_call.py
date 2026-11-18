@@ -77,6 +77,17 @@ def perform_api_call(
 ) -> ApiCallVerdict:
     """Issue the request (see ``_should_stream`` for the streaming decision)."""
     response = None
+    # A retry may share its request id with an earlier attempt. Do not reuse provenance
+    # if execution middleware short-circuits this attempt without calling the endpoint.
+    agent._tool_call_writer_identity = None
+
+    def _record_writer(result):
+        # Fallback can rebind the route inside the endpoint. Freeze the successful route
+        # before execution middleware or post-response observers regain control.
+        agent._tool_call_writer_identity = (
+            api_request_id, getattr(agent, "model", None), getattr(agent, "provider", None)
+        )
+        return result
 
     def _verdict(action: str) -> ApiCallVerdict:
         return ApiCallVerdict(
@@ -99,12 +110,12 @@ def perform_api_call(
                 sanitize_harmony_tokens=agent._is_codex_backend(),
             )
         if _use_streaming:
-            return agent._interruptible_streaming_api_call(
+            return _record_writer(agent._interruptible_streaming_api_call(
                 next_api_kwargs, on_first_delta=_stop_spinner
-            )
+            ))
         from agent import relay_llm
 
-        return relay_llm.execute(
+        return _record_writer(relay_llm.execute(
             next_api_kwargs,
             agent._interruptible_api_call,
             session_id=str(agent.session_id or ""),
@@ -123,7 +134,7 @@ def perform_api_call(
                 "retry_count": retry_count,
             },
             defer_logical_completion=True,
-        )
+        ))
 
     from hermes_cli.middleware import run_llm_execution_middleware
 
