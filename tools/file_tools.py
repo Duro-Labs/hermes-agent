@@ -25,10 +25,10 @@ from tools.results import GUARDRAIL_REFUSAL_KEY
 from tools.patch_parser import PATCH_SHAPE_ERROR, PatchShape, patch_shape
 from tools.binary_extensions import has_binary_extension, is_sqlite_database
 from tools.skill_provenance import is_background_review
-from tools.file_operations import (
-    ShellFileOperations, normalize_read_pagination, normalize_search_pagination)
+from tools.file_operations import ShellFileOperations
 from tools.file_operations_common import (
-    DEFAULT_READ_LIMIT, cell_read_fields, count_conflict_blocks, directory_listing, settle_tail, tail_offset,
+    DEFAULT_READ_LIMIT, cell_read_fields, count_conflict_blocks, directory_listing,
+    normalize_read_pagination, normalize_search_pagination, settle_tail, tail_offset,
     tail_request, tail_start)
 from tools import file_state
 from hermes_platform.host import facts
