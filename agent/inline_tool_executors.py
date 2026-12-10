@@ -16,6 +16,7 @@ from importlib import import_module
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from agent.prompt_cache_scope import conversation_id
+from hermes_cli.urllib_security import url_origin
 from tools.arg_coercion import coerce_tool_args
 from tools.arg_validation import call_with_arg_checks
 from tools.registry import registry
@@ -58,6 +59,30 @@ def emit_on_tool_start(
         )
     except Exception as exc:  # health: allow BLE001 -- fail-open observer must never block tool execution
         logger.debug("on_tool_start hook error: %s", exc)
+
+
+def pre_tool_writer_identity(agent) -> dict[str, Any]:
+    """Writer metadata for pre-hooks only; never infer it from tool args or environment.
+
+    Intake freezes the response's route before observers/tools can switch it. All workers
+    in that response's batch share this agent-local snapshot, including delegated agents.
+    Direct invocations without a matching response use the executing agent's live route.
+    """
+    model, provider = getattr(agent, "model", None), getattr(agent, "provider", None)
+    base_url = getattr(agent, "base_url", None)
+    snapshot = getattr(agent, "_tool_call_writer_identity", None)
+    if isinstance(snapshot, tuple) and len(snapshot) == 4:
+        request_id, response_model, response_provider, response_url = snapshot
+        if request_id == getattr(agent, "_current_api_request_id", None):
+            model, provider, base_url = response_model, response_provider, response_url
+    try:
+        origin = url_origin(base_url) if isinstance(base_url, str) and base_url else None
+    except ValueError:
+        origin = None
+    # The generic JSON serializer stringifies arbitrary objects. Do not let malformed
+    # runtime values acquire a plausible writer identity through __str__.
+    return {"model": model if isinstance(model, str) else None,
+            "provider": provider if isinstance(provider, str) else None, "endpoint_origin": origin}
 
 
 def emit_terminal_post_tool_call(
