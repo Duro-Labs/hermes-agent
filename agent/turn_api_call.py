@@ -85,7 +85,8 @@ def perform_api_call(
         # Fallback can rebind the route inside the endpoint. Freeze the successful route
         # before execution middleware or post-response observers regain control.
         agent._tool_call_writer_identity = (
-            api_request_id, getattr(agent, "model", None), getattr(agent, "provider", None)
+            api_request_id, getattr(agent, "model", None), getattr(agent, "provider", None),
+            getattr(agent, "base_url", None),
         )
         return result
 

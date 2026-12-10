@@ -1137,6 +1137,7 @@ def _get_pre_tool_call_directive_details(
     tool_call_id: str = "", turn_id: str = "", api_request_id: str = "",
     middleware_trace: Optional[list[dict[str, Any]]] = None, conversation_id: str = "",
     model: Any = _WRITER_IDENTITY_UNSET, provider: Any = _WRITER_IDENTITY_UNSET,
+    endpoint_origin: Any = _WRITER_IDENTITY_UNSET,
 ) -> _PreToolCallDirective:
     """Check ``pre_tool_call`` hooks for ``{"action": "block", "message"}`` (veto; message becomes
     the tool result) or ``{"action": "approve", "message", "rule_key"?}`` (escalate ANY tool to the
@@ -1153,7 +1154,7 @@ def _get_pre_tool_call_directive_details(
         "pre_tool_call", tool_name=tool_name, args=args if isinstance(args, dict) else {},
         task_id=task_id, session_id=session_id, tool_call_id=tool_call_id, turn_id=turn_id,
         api_request_id=api_request_id, middleware_trace=list(middleware_trace or []), conversation_id=conversation_id,
-        **{key: value for key, value in (("model", model), ("provider", provider))
+        **{key: value for key, value in (("model", model), ("provider", provider), ("endpoint_origin", endpoint_origin))
            if value is not _WRITER_IDENTITY_UNSET},
     )
     modified_args: Optional[dict[str, Any]] = None
