@@ -93,11 +93,13 @@ class WriterIdentityTests(unittest.TestCase):
         def endpoint(kwargs):
             # The real endpoint can activate fallback before returning successfully.
             agent.model, agent.provider = "gpt-6.1-sol", "openai-codex"
+            agent.base_url = "http://127.0.0.1:8090/v1?sample=private"
             return response
 
         def wrapper(request, next_handler, **kwargs):
             result = next_handler(request)
             agent.model, agent.provider = "opus", "anthropic"
+            agent.base_url = "https://fixture.invalid"
             return result
 
         agent._interruptible_api_call = endpoint
@@ -122,6 +124,9 @@ class WriterIdentityTests(unittest.TestCase):
             dispatch(path, agent)
             self.assertEqual(self.wire[-1]["extra"]["model"], "gpt-6.1-sol")
             self.assertEqual(self.wire[-1]["extra"]["provider"], "openai-codex")
+
+            self.assertEqual(self.wire[-1]["extra"]["endpoint_origin"], ["http", "127.0.0.1", 8090])
+            self.assertNotIn("sample=private", json.dumps(self.wire[-1]))
 
     def test_response_identity_survives_post_response_and_mid_batch_route_changes(self):
         from agent import turn_response_intake as intake
