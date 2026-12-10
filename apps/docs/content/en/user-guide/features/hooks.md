@@ -2112,6 +2112,7 @@ unwinds), or at response intake for a short-circuited response. All calls in tha
 batch retain it even if a hook or earlier tool changes the live route. Delegated children
 carry their own identity, never the parent's. Direct calls without a response snapshot use
 the executing agent's route. Non-string runtime values are sent as `null`, not stringified.
+`extra.endpoint_origin` is the `[scheme, host, port]` of the endpoint that returned that response (no credentials, path or query), so a hook can tell a loopback writer from a cloud fallback.
 These fields are additive and may be absent on older cores or non-agent dispatches; do not
 interpret an absent pair as a verified writer. Policy hooks should validate present values
 and fail closed when they cannot classify the writer, rather than falling back to stale
